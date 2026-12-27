@@ -4467,6 +4467,53 @@ export function tests() {
 		});
 
 		// MySchema tests
+		test('mySchema :: select for ... of', async (ctx) => {
+			const { db } = ctx.pg;
+
+			await db.insert(citiesMySchemaTable).values({ id: 1, name: 'London' });
+			await db.insert(users2MySchemaTable).values({ id: 1, name: 'John', cityId: 1 });
+
+			{
+				const query = db
+					.select()
+					.from(users2MySchemaTable)
+					.for('update', { of: users2MySchemaTable });
+
+				expect(query.toSQL().sql).toMatch(/ from "mySchema"."users2" for update of "users2"$/);
+				expect(await query).toEqual([{ id: 1, name: 'John', cityId: 1 }]);
+			}
+
+			{
+				const query = db
+					.select({ name: users2MySchemaTable.name, city: citiesMySchemaTable.name })
+					.from(users2MySchemaTable)
+					.innerJoin(citiesMySchemaTable, eq(users2MySchemaTable.cityId, citiesMySchemaTable.id))
+					.for('update', { of: [users2MySchemaTable, citiesMySchemaTable] });
+
+				expect(query.toSQL().sql).toMatch(/ for update of "users2", "cities"$/);
+				expect(await query).toEqual([{ name: 'John', city: 'London' }]);
+			}
+
+			{
+				const user = alias(users2MySchemaTable, 'user');
+				const query = db.select().from(user).for('update', { of: user });
+
+				expect(query.toSQL().sql).toMatch(/ from "mySchema"."users2" "user" for update of "user"$/);
+				expect(await query).toEqual([{ id: 1, name: 'John', cityId: 1 }]);
+			}
+
+			{
+				const query = db
+					.select()
+					.from(users2MySchemaTable)
+					// @ts-expect-error - passing an identifier was the workaround for tables in a schema
+					.for('update', { of: sql.identifier('users2') });
+
+				expect(query.toSQL().sql).toMatch(/ for update of "users2"$/);
+				expect(await query).toEqual([{ id: 1, name: 'John', cityId: 1 }]);
+			}
+		});
+
 		test('mySchema :: select all fields', async (ctx) => {
 			const { db } = ctx.pg;
 

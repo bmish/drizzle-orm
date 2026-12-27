@@ -421,10 +421,12 @@ export class PgDialect {
 		if (lockingClause) {
 			const clauseSql = sql` for ${sql.raw(lockingClause.strength)}`;
 			if (lockingClause.config.of) {
+				const tables = Array.isArray(lockingClause.config.of) ? lockingClause.config.of : [lockingClause.config.of];
 				clauseSql.append(
 					sql` of ${
 						sql.join(
-							Array.isArray(lockingClause.config.of) ? lockingClause.config.of : [lockingClause.config.of],
+							// Postgres doesn't accept schema-qualified names here
+							tables.map((table) => is(table, PgTable) ? sql.identifier(table[PgTable.Symbol.Name]) : table),
 							sql`, `,
 						)
 					}`,
